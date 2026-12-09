@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name={{.Name}}
+Comment={{.DescriptionEnglish}}
+Comment[zh_CN]={{.Description}}
+Exec=/opt/desktun/desktun
+Icon=desktun
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=desktun
+X-DeskTun-Version={{.Version}}

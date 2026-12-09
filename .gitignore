@@ -1,0 +1,13 @@
+/bin/
+/dist/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/test-results/
+/frontend/playwright-report/
+/resources/core/*
+!/resources/core/README.md
+*.log
+*.test
+.DS_Store
+.env
+/.tools/

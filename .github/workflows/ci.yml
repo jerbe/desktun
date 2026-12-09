@@ -1,0 +1,75 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.3'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci && npm test && npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium && npm run test:e2e
+        working-directory: frontend
+      - run: npm run test:bridge
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interface-screenshots
+          path: dist/screenshots
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            target: windows-amd64
+          - runner: ubuntu-24.04
+            target: linux-amd64
+          - runner: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.3'
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-0t64 libwebkit2gtk-4.1-0
+      - run: go test -tags purego,gtk3 ./... && go vet -tags purego,gtk3 ./...
+      - run: go test -tags production,purego,gtk3 ./... && go vet -tags production,purego,gtk3 ./...
+      - if: runner.os == 'Linux'
+        run: go test -race ./internal/...
+      - if: runner.os == 'Windows'
+        run: go run ./cmd/desktun-build --skip-frontend --target ${{ matrix.target }} --format both
+      - if: runner.os != 'Windows'
+        run: go run ./cmd/desktun-build --skip-frontend --target ${{ matrix.target }} --installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskTun-${{ matrix.target }}
+          path: |
+            dist/*.zip
+            dist/*.exe
+            dist/*.deb
+            dist/*.pkg

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>DeskTun</vendor>
+  <action id="com.jerbe.desktun.helper">
+    <description>Manage DeskTun network tunnels</description>
+    <message>Authentication is required to create a DeskTun tunnel and manage its network settings.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/desktun/desktun-helper</annotate>
+  </action>
+</policyconfig>
