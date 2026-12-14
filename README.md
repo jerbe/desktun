@@ -97,3 +97,12 @@ npm run test:bridge
 功能范围、权限架构、网络恢复机制、三平台适配及验收标准见 [实施规划](docs/implementation-plan.md)。
 
 安装、使用和故障处理见 [用户指南](docs/user-guide.md)，权限边界与当前实现决策见 [架构说明](docs/architecture.md)。
+
+## 支持项目
+
+如果 DeskTun 对你有帮助，欢迎扫码支持项目开发。
+
+<p align="center">
+  <img src="docs/images/donation-wechat.png" alt="收款码一" width="280" />
+  <img src="docs/images/donation-payment.jpg" alt="收款码二" width="280" />
+</p>
