@@ -2,7 +2,9 @@ package network
 
 import (
 	"context"
+	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -17,6 +19,14 @@ func TestWindowsReadOnlyNetworkIntegration(testingContext *testing.T) {
 	if err != nil {
 		testingContext.Fatal(err)
 	}
+	ctx, closeCommands := WithPowerShellSession(ctx)
+	defer closeCommands()
+	state, err := (Native{}).Current(ctx, Mutation{
+		Kind: "route", Interface: outbound.Name, Index: outbound.Index, Prefix: "0.0.0.0/0", AllowExisting: true,
+	})
+	if err != nil || state != "present" {
+		testingContext.Fatalf("default route: %q %v", state, err)
+	}
 	for _, family := range []int{4, 6} {
 		state, err := (Native{}).Current(ctx, Mutation{Kind: "dns", Interface: outbound.Name, Index: outbound.Index, DNSFamily: family})
 		if err != nil || state == "absent" {
@@ -25,6 +35,47 @@ func TestWindowsReadOnlyNetworkIntegration(testingContext *testing.T) {
 	}
 	if _, _, err = Counters(ctx, outbound.Name); err != nil {
 		testingContext.Fatal(err)
+	}
+}
+
+func TestWindowsPowerShellSessionRetainsProcessAfterCommandError(testingContext *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	ctx, closeCommands := WithPowerShellSession(ctx)
+	defer closeCommands()
+
+	pid, err := PowerShell(ctx, "$PID", nil)
+	if err != nil || pid == "" {
+		testingContext.Fatalf("could not read PowerShell PID: %q %v", pid, err)
+	}
+	if _, err := PowerShell(ctx, "throw '命令失败'", nil); err == nil || !strings.Contains(err.Error(), "命令失败") {
+		testingContext.Fatalf("command error was lost: %v", err)
+	}
+	const payload = "网卡 ' \" $(throw 'payload must stay data')"
+	output, err := PowerShell(ctx, "$PID.ToString() + ':' + $p.text", map[string]string{"text": payload})
+	if err != nil || output != pid+":"+payload {
+		testingContext.Fatalf("worker was replaced or payload changed: %q %v", output, err)
+	}
+}
+
+func TestWindowsPowerShellSessionRestartsAfterTimeout(testingContext *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	ctx, closeCommands := WithPowerShellSession(ctx)
+	defer closeCommands()
+
+	if _, err := PowerShell(ctx, "$global:restoreTestMarker='present'", nil); err != nil {
+		testingContext.Fatal(err)
+	}
+	bounded, stop := context.WithTimeout(ctx, 250*time.Millisecond)
+	_, err := PowerShell(bounded, "Start-Sleep -Seconds 30; 'old reply'", nil)
+	stop()
+	if !errors.Is(err, context.DeadlineExceeded) {
+		testingContext.Fatalf("command did not time out: %v", err)
+	}
+	output, err := PowerShell(ctx, "if ($global:restoreTestMarker) {throw 'stale worker'}; 'ready'", nil)
+	if err != nil || output != "ready" {
+		testingContext.Fatalf("next command could not use a fresh worker: %q %v", output, err)
 	}
 }
 

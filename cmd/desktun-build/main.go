@@ -206,7 +206,7 @@ func execute() error {
 	}
 	npm := "npm"
 	if runtime.GOOS == "windows" {
-		npm = "npm.cmd"
+		npm = "npm"
 	}
 	if !*skipFrontend {
 		if err := run("frontend", nil, npm, "ci", "--no-audit", "--no-fund"); err != nil {

@@ -39,16 +39,40 @@ describe('连接管理界面', () => {
     expect(wrapper.get('.connection-footer').text()).toContain('IPv4 + IPv6 TCP 已建连')
     expect(wrapper.get('.connection-footer').text()).not.toContain('HTTPS 通过')
   })
-  it('绿色版显示随程序保存的配置目录并允许按需授权连接', async () => {
+  it('取消后立即切换图标按钮状态，恢复期间禁止重复操作', async () => {
+    value.status.phase = 'preparing'
+    let finish: (() => void) | undefined
+    vi.mocked(backend.disconnect).mockImplementation(() => new Promise<void>(resolve => { finish = resolve }))
+    wrapper = mount(App)
+    await flushPromises()
+
+    const button = wrapper.get('.connect-button')
+    expect(button.text()).toBe('')
+    expect(button.attributes('aria-label')).toBe('取消连接')
+    await button.trigger('click')
+    expect(button.attributes('aria-label')).toBe('正在断开')
+    expect(button.attributes('disabled')).toBeDefined()
+
+    value.status.phase = 'restoring'
+    finish?.()
+    await flushPromises()
+    expect(wrapper.get('.connection-main h2').text()).toBe('正在还原系统网络')
+    expect(button.attributes('aria-label')).toBe('恢复网络设置')
+    expect(button.attributes('disabled')).toBeDefined()
+    await button.trigger('click')
+    expect(backend.disconnect).toHaveBeenCalledTimes(1)
+  })
+  it('便携版不在概览展示常驻横幅，在设置页展示数据目录并允许连接', async () => {
     value.distribution = 'portable'
     value.dataDirectory = 'D:\\DeskTun\\data'
     value.config.profiles = [{ id: 'a'.repeat(32), name: 'test', host: '127.0.0.1', port: 1080, username: '', hasPassword: false, upstreamBypass: [], upstreamBound: true }]
     wrapper = mount(App); await flushPromises()
-    expect(wrapper.text()).toContain('绿色免安装版')
-    expect(wrapper.text()).toContain(value.dataDirectory)
+    expect(wrapper.text()).not.toContain(value.dataDirectory)
     expect(wrapper.get('.connect-button').attributes('disabled')).toBeUndefined()
     await wrapper.get('.connect-button').trigger('click'); await flushPromises()
     expect(backend.connect).toHaveBeenCalledTimes(1)
+    await wrapper.get('[aria-label="应用设置"]').trigger('click')
+    expect(wrapper.text()).toContain(value.dataDirectory)
   })
   it('空配置的连接按钮打开配置表单', async () => {
     wrapper = mount(App); await flushPromises()
@@ -100,7 +124,7 @@ describe('连接管理界面', () => {
     value.coreReady = false
     value.status.phase = 'recoveryRequired'
     wrapper = mount(App); await flushPromises()
-    expect(wrapper.get('.connect-button').text()).toContain('恢复网络')
+    expect(wrapper.get('.connect-button').attributes('aria-label')).toBe('恢复网络')
     expect(wrapper.get('.connect-button').attributes('disabled')).toBeUndefined()
     await wrapper.get('.connect-button').trigger('click'); await flushPromises()
     expect(backend.recover).toHaveBeenCalledTimes(1)
@@ -116,7 +140,7 @@ describe('连接管理界面', () => {
     expect(backend.connect).toHaveBeenCalledTimes(1)
     expect(wrapper.get('.connect-button').attributes('disabled')).toBeDefined()
     value.status.phase = 'authorizing'; finish?.(); await flushPromises()
-    expect(wrapper.get('.connect-button').text()).toContain('取消连接')
+    expect(wrapper.get('.connect-button').attributes('aria-label')).toBe('取消连接')
     await wrapper.get('.connect-button').trigger('click'); await flushPromises()
     expect(backend.disconnect).toHaveBeenCalledTimes(1)
   })

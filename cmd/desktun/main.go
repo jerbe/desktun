@@ -58,7 +58,30 @@ func main() {
 		service.Close()
 		return
 	}
-	window = desktop.Window.NewWithOptions(application.WebviewWindowOptions{Name: "DeskTun", Title: "DeskTun · 桌面隧道管理", Width: 1280, Height: 910, MinWidth: 900, MinHeight: 650, URL: "/", BackgroundColour: application.NewRGB(245, 247, 246)})
+	const (
+		windowWidth  = 720
+		windowHeight = 480
+	)
+	window = desktop.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:                  "DeskTun",
+		Title:                 "DeskTun",
+		Width:                 windowWidth,
+		Height:                windowHeight,
+		MinWidth:              windowWidth,
+		MinHeight:             windowHeight,
+		MaxWidth:              windowWidth,
+		MaxHeight:             windowHeight,
+		Frameless:             true,
+		DisableResize:         true,
+		MaximiseButtonState:   application.ButtonDisabled,
+		FullscreenButtonState: application.ButtonDisabled,
+		ZoomControlEnabled:    false,
+		URL:                   "/",
+		BackgroundColour:      application.NewRGB(242, 240, 235),
+		Linux: application.LinuxWindow{
+			WebviewGpuPolicy: application.WebviewGpuPolicyNever,
+		},
+	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if quitting.Load() {
 			return

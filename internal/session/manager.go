@@ -55,6 +55,10 @@ func (manager *Manager) Status() model.Status {
 }
 func (manager *Manager) phase(value string) {
 	manager.mutex.Lock()
+	if manager.stopping && value != "restoring" {
+		manager.mutex.Unlock()
+		return
+	}
 	manager.status.Phase = value
 	manager.mutex.Unlock()
 	manager.book.Add("info", "连接阶段：%s", value)
@@ -88,6 +92,9 @@ func (manager *Manager) Stop() {
 	defer manager.mutex.Unlock()
 	manager.stopping = true
 	if manager.cancel != nil {
+		if manager.status.Phase != "restoring" {
+			manager.status.Phase = "stopping"
+		}
 		manager.cancel()
 	}
 }
@@ -331,10 +338,11 @@ func (manager *Manager) run(ctx context.Context, request model.StartRequest, id 
 			manager.book.Add("info", "多个独立 HTTPS 站点确认 %s 握手中断，已启用代理 DNS 降级", health.stalledFamily())
 			manager.flushDNS(ctx)
 		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
 		manager.mutex.Lock()
+		if err := ctx.Err(); err != nil {
+			manager.mutex.Unlock()
+			return err
+		}
 		manager.status.Phase = "connected"
 		manager.status.Since = time.Now()
 		manager.status.Interface = outbound.Name

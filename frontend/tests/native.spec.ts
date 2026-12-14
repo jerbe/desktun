@@ -25,6 +25,6 @@ test('真实 Go 服务绑定支持配置保存、导出和删除', async ({ page
   expect(download.suggestedFilename()).toBe('desktun-config.json')
   await page.getByRole('button', { name: '删除配置' }).click()
   await page.getByRole('button', { name: '确认删除' }).click()
-  await expect(page.getByRole('heading', { name: '你的代理，从这里开始' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '暂无代理配置' })).toBeVisible()
   expect(failures).toEqual([])
 })

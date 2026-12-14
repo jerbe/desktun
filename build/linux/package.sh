@@ -14,7 +14,7 @@ Package: desktun
 Version: $version
 Architecture: $debian_arch
 Maintainer: DeskTun
-Depends: libgtk-3-0, libwebkit2gtk-4.1-0, polkitd, pkexec, iproute2, systemd-resolved
+Depends: libgtk-3-0, libwebkit2gtk-4.1-0, polkitd | policykit-1, pkexec, iproute2, systemd-resolved | systemd
 Section: net
 Priority: optional
 Description: Desktop SOCKS5 tunnel manager built on tun2socks

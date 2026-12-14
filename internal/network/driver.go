@@ -2,7 +2,6 @@ package network
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/jerbe/desktun/internal/model"
 )
@@ -56,19 +54,21 @@ const windowsRouteStateScript = `$all=@(Get-NetRoute -PolicyStore ActiveStore -D
 $matching=@($all|Where-Object{$_.InterfaceIndex -eq $p.index -and ($p.allowExisting -or ($_.NextHop -eq $p.gateway -and $_.RouteMetric -eq 7 -and $_.Protocol -eq 'NetMgmt'))})
 if($matching.Count -gt 0){'present'}elseif($all.Count -gt 0 -and -not $p.restoring){'conflict'}else{'absent'}`
 
-func Run(ctx context.Context, name string, arguments ...string) (string, error) {
+const systemCommandTimeout = 15 * time.Second
+
+func systemCommand(ctx context.Context, name string, arguments ...string) (*exec.Cmd, error) {
 	var executable string
 	if runtime.GOOS == "windows" {
 		root := systemDirectory()
 		if strings.EqualFold(name, "powershell") {
 			executable = filepath.Join(root, "WindowsPowerShell", "v1.0", "powershell.exe")
 		} else {
-			return "", errors.New("不允许的系统命令")
+			return nil, errors.New("不允许的系统命令")
 		}
 	} else {
 		allowed := map[string]bool{"ip": true, "resolvectl": true, "route": true, "netstat": true, "ifconfig": true, "networksetup": true}
 		if !allowed[name] {
-			return "", errors.New("不允许的系统命令")
+			return nil, errors.New("不允许的系统命令")
 		}
 		for _, directory := range []string{"/usr/sbin", "/sbin", "/usr/bin", "/bin"} {
 			candidate := filepath.Join(directory, name)
@@ -79,17 +79,25 @@ func Run(ctx context.Context, name string, arguments ...string) (string, error) 
 		}
 	}
 	if executable == "" {
-		return "", fmt.Errorf("缺少系统命令 %s", name)
+		return nil, fmt.Errorf("缺少系统命令 %s", name)
 	}
-	bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	command := exec.CommandContext(bounded, executable, arguments...)
+	command := exec.CommandContext(ctx, executable, arguments...)
 	command.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	if runtime.GOOS == "windows" {
 		root := systemDirectory()
 		command.Env = append(command.Env, "PSModulePath="+filepath.Join(root, "WindowsPowerShell", "v1.0", "Modules"), "PATH="+root+";"+filepath.Dir(root))
 	}
 	hideCommand(command)
+	return command, nil
+}
+
+func Run(ctx context.Context, name string, arguments ...string) (string, error) {
+	bounded, cancel := context.WithTimeout(ctx, systemCommandTimeout)
+	defer cancel()
+	command, err := systemCommand(bounded, name, arguments...)
+	if err != nil {
+		return "", err
+	}
 	output, err := command.Output()
 	if err != nil {
 		var exitError *exec.ExitError
@@ -99,18 +107,6 @@ func Run(ctx context.Context, name string, arguments ...string) (string, error) 
 		return "", fmt.Errorf("%s 执行失败：%s", name, strings.TrimSpace(string(output)))
 	}
 	return strings.TrimSpace(string(output)), nil
-}
-
-func PowerShell(ctx context.Context, script string, payload any) (string, error) {
-	data, _ := json.Marshal(payload)
-	source := "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$WarningPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;$p=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString(data) + "')));" + script
-	encoded := utf16.Encode([]rune(source))
-	buffer := make([]byte, len(encoded)*2)
-	for index, value := range encoded {
-		buffer[index*2] = byte(value)
-		buffer[index*2+1] = byte(value >> 8)
-	}
-	return Run(ctx, "powershell", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.StdEncoding.EncodeToString(buffer))
 }
 
 func FlushDNS(ctx context.Context) error {

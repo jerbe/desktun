@@ -74,10 +74,14 @@ func TestCancellationAndDuplicateStartAreSerialized(testingContext *testing.T) {
 	duplicateError := manager.Start(request)
 	recoveryError := manager.Recover(context.Background())
 	manager.Stop()
+	stopping := manager.Status().Phase
 	manager.operation.Unlock()
 	waitManager(testingContext, manager)
 	if duplicateError == nil || recoveryError == nil {
 		testingContext.Fatal("conflicting operation accepted")
+	}
+	if stopping != "stopping" {
+		testingContext.Fatalf("stop request left the session in %q", stopping)
 	}
 	if manager.Status().Phase != "idle" {
 		testingContext.Fatal("cancellation did not complete rollback")

@@ -29,6 +29,8 @@ DeskTun 定位为桌面隧道管理工具：用户添加 SOCKS5 代理后，可�
 
 需要 Go 1.26.3+、Node.js 22.12+ 和 npm。Windows 运行 GUI 需要 WebView2；Linux 基线为 Ubuntu 24.04，运行时需要 GTK 3、WebKitGTK 4.1、polkit 与 systemd-resolved。
 
+在 Windows 上双击仓库根目录的 `package-windows.cmd`，即可构建 Windows x64 安装版和绿色免安装版。脚本按锁文件安装前端依赖并构建页面，产物和 `SHA256SUMS` 写入 `dist`。
+
 ```powershell
 cd frontend
 npm ci
@@ -79,7 +81,7 @@ npm run test:e2e
 npm run test:bridge
 ```
 
-已有 Chrome 时，可通过 `PLAYWRIGHT_CHROME` 指定可执行文件。只读 Windows 原生检查可设置 `DESKTUN_NATIVE_READ_TEST=1` 后运行 `go test ./internal/network ./internal/secure`。Linux 上测试或直接编译 GUI 时使用 `-tags purego,gtk3`，与发布包的 GTK 3 依赖一致。完整的提权网络测试须在专用测试机或 VM 中进行。
+已有 Chrome 时，可通过 `PLAYWRIGHT_CHROME` 指定可执行文件。只读 Windows 原生检查可设置 `DESKTUN_NATIVE_READ_TEST=1` 后运行 `go test ./internal/network ./internal/secure`。Linux 上测试或直接编译 GUI 时使用 `-tags purego,gtk3`，与发布包的 GTK 3 依赖一致。完整的网络测试须在专用测试机或 VM 中进行。
 
 `test:bridge` 自动构建带生产标签和符号剥离的测试专用 Wails server，绑定随机的 127.0.0.1 端口并使用临时配置目录，验证真实 Go/Vue 绑定的新增、导出和删除操作，同时检查调试模式关闭且忽略开发服务器环境变量。该测试不创建 TUN，不启动权限助手，结束后自动清理测试进程和临时文件。
 

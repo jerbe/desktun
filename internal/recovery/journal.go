@@ -80,6 +80,9 @@ func (journal *Journal) Apply(ctx context.Context, driver network.Driver, mutati
 }
 
 func (journal *Journal) Restore(ctx context.Context, driver network.Driver) error {
+	ctx, closeCommands := network.WithPowerShellSession(ctx)
+	defer closeCommands()
+
 	var failures []error
 	for index := len(journal.Entries) - 1; index >= 0; index-- {
 		entry := &journal.Entries[index]

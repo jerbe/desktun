@@ -4,8 +4,8 @@ export const preview = new URLSearchParams(location.search).get('preview') === '
 
 let previewSnapshot: Snapshot = {
   distribution: 'installed', dataDirectory: '',
-  version: '0.1.0', platform: '界面预览', coreReady: false, helperReady: false,
-  coreError: '预览模式只用于查看界面；连接和系统网络操作需要桌面应用。',
+  version: '0.1.0', platform: 'Preview', coreReady: true, helperReady: true,
+  coreError: '',
   helperError: '',
   config: { schemaVersion: 1, selectedId: '', profiles: [], settings: {
     interface: '', mtu: 1500, ipv4CIDR: '198.18.0.1/30', ipv6CIDR: 'fd00:da7a::1/126', bypassLAN: true,
@@ -35,7 +35,7 @@ async function invoke<T>(method: string, ...args: unknown[]): Promise<T> {
       case 'SaveSettings': previewSnapshot.config.settings = structuredClone(args[0] as Settings); return undefined as T
       case 'ExportConfig': return JSON.stringify(previewSnapshot.config, null, 2) as T
       case 'GetDiagnostics': return JSON.stringify(previewSnapshot, null, 2) as T
-      default: throw new Error('预览模式不建立隧道或修改系统网络，请使用 DeskTun 桌面应用。')
+      default: throw new Error('预览模式不建立隧道或修改系统网络')
     }
   }
   const { Call } = await import('@wailsio/runtime')
@@ -54,4 +54,20 @@ export const backend = {
   exportConfig: () => invoke<string>('ExportConfig'),
   importConfig: (contents: string) => invoke<void>('ImportConfig', contents),
   diagnostics: () => invoke<string>('GetDiagnostics'),
+}
+
+export async function minimiseWindow(): Promise<void> {
+  if (preview) return
+  try {
+    const { Window } = await import('@wailsio/runtime')
+    await Window.Minimise()
+  } catch {}
+}
+
+export async function closeWindow(): Promise<void> {
+  if (preview) return
+  try {
+    const { Window } = await import('@wailsio/runtime')
+    await Window.Close()
+  } catch {}
 }
