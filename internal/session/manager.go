@@ -316,6 +316,7 @@ func (manager *Manager) run(ctx context.Context, request model.StartRequest, id 
 		if err != nil {
 			return err
 		}
+		check.ipv6Disabled = !request.Settings.ProxyIPv6
 		health := check.verify(startup, healthTarget{endpoint: request.Settings.HealthTarget})
 		stack, err := health.status()
 		if startup.Err() != nil {
@@ -324,7 +325,7 @@ func (manager *Manager) run(ctx context.Context, request model.StartRequest, id 
 		if err != nil {
 			return err
 		}
-		if !stack.IPv4 || !stack.IPv6 {
+		if !stack.IPv4 || (!stack.IPv6Disabled && !stack.IPv6) {
 			family, reason := "IPv6", stack.IPv6Error
 			if !stack.IPv4 {
 				family, reason = "IPv4", stack.IPv4Error

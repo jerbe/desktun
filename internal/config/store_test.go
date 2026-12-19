@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"github.com/jerbe/desktun/internal/model"
 	"os"
 	"path/filepath"
@@ -54,5 +55,41 @@ func TestSnapshotsDoNotShareSlices(testingContext *testing.T) {
 	value.Settings.BypassCIDRs = append(value.Settings.BypassCIDRs, "192.0.2.0/24")
 	if len(store.Get().Settings.BypassCIDRs) != 0 {
 		testingContext.Fatal("mutable snapshot escaped")
+	}
+}
+
+func TestIPv6SettingCompatibilityAndPersistence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	data, err := json.Marshal(model.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := strings.Replace(string(data), `"proxyIPv6":false,`, "", 1)
+	if strings.Contains(legacy, "proxyIPv6") {
+		t.Fatal("legacy fixture still contains new field")
+	}
+	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.Get().Settings.ProxyIPv6 {
+		t.Fatal("legacy configs must default to IPv4 only")
+	}
+	for _, enabled := range []bool{true, false} {
+		value := store.Get()
+		value.Settings.ProxyIPv6 = enabled
+		if err := store.Save(value); err != nil {
+			t.Fatal(err)
+		}
+		reopened, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reopened.Get().Settings.ProxyIPv6 != enabled {
+			t.Fatal("IPv6 setting was not persisted")
+		}
 	}
 }

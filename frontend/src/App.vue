@@ -51,13 +51,13 @@ const disconnecting = computed(() => busy.value === 'disconnect' || phase.value 
 const unavailableStack = computed(() => {
   const stack = snapshot.value?.status.stack
   if (!connected.value || !stack || stack.ipv4 === stack.ipv6) return ''
-  return stack.ipv4 ? 'IPv6' : 'IPv4'
+  return stack.ipv4 ? (stack.ipv6Disabled ? '' : 'IPv6') : 'IPv4'
 })
 const stackLabel = computed(() => {
   const stack = snapshot.value?.status.stack
   if (!connected.value || !stack) return 'IPv4/6'
   const families = [stack.ipv4 ? 'IPv4' : '', stack.ipv6 ? 'IPv6' : ''].filter(Boolean).join(' + ')
-  return `${families} ${stack.check === 'tcp' ? 'TCP 已建连' : 'HTTPS 通过'}`
+  return `${families}${stack.ipv6Disabled ? ' · IPv6 未启用' : ''} ${stack.check === 'tcp' ? 'TCP 已建连' : 'HTTPS 通过'}`
 })
 const stackWarning = computed(() => {
   const stack = snapshot.value?.status.stack
@@ -487,11 +487,13 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(pollTimer); clearTimeout(t
             <form id="network-form" class="settings-form" @submit.prevent="saveSettings">
               <section class="panel form-panel">
                 <div class="section-caption">虚拟网卡与地址</div>
+                <label class="toggle-chip"><input v-model="settingsDraft.proxyIPv6" type="checkbox" class="switch"/>代理 IPv6</label>
+                <p>默认只代理 IPv4；关闭时 IPv6 保持系统直连，修改后下次连接生效。</p>
                 <div class="form-grid">
                   <label>网卡<select v-model="settingsDraft.interface"><option value="">自动</option><option v-for="adapter in snapshot.interfaces.filter(item => item.up)" :key="adapter.index" :value="adapter.name">{{ adapter.name }}</option></select></label>
                   <label>MTU<input v-model.number="settingsDraft.mtu" type="number" min="1280" max="9000" required/></label>
                   <label>TUN IPv4<input v-model.trim="settingsDraft.ipv4CIDR" class="mono" required placeholder="198.18.0.1/30"/></label>
-                  <label>TUN IPv6<input v-model.trim="settingsDraft.ipv6CIDR" class="mono" required placeholder="fd00:da7a::1/126"/></label>
+                  <label>TUN IPv6<input :disabled="!settingsDraft.proxyIPv6" v-model.trim="settingsDraft.ipv6CIDR" class="mono" required placeholder="fd00:da7a::1/126"/></label>
                 </div>
               </section>
 

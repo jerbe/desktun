@@ -4,7 +4,7 @@ import App from './App.vue'
 import { backend } from './services/backend'
 import type { Snapshot } from './services/types'
 
-vi.mock('./services/backend', () => ({ preview: false, backend: { snapshot: vi.fn(), saveProfile: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), recover: vi.fn() } }))
+vi.mock('./services/backend', () => ({ preview: false, backend: { snapshot: vi.fn(), saveProfile: vi.fn(), saveSettings: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), recover: vi.fn() } }))
 let wrapper: ReturnType<typeof mount> | undefined
 let value: Snapshot
 
@@ -15,13 +15,34 @@ beforeEach(() => {
     distribution: 'installed', dataDirectory: '',
     version: '0.1.0', platform: 'test', coreReady: true, helperReady: true, coreError: '', helperError: '', logs: [], interfaces: [],
     status: { phase: 'idle', sessionId: '', profileId: '', interface: '', tunName: '', since: '', error: '', rxBytes: 0, txBytes: 0, rxRate: 0, txRate: 0, udp: false },
-    config: { schemaVersion: 1, selectedId: '', profiles: [], settings: { interface: '', mtu: 1500, ipv4CIDR: '198.18.0.1/30', ipv6CIDR: 'fd00:da7a::1/126', bypassLAN: true, bypassCIDRs: [], dnsMode: 'proxy', dohURL: 'https://resolver.test/dns-query', dohBootstrap: '192.0.2.1', healthTarget: 'example.com:443', theme: 'system', closeBehavior: 'hide' } },
+    config: { schemaVersion: 1, selectedId: '', profiles: [], settings: { proxyIPv6: false, interface: '', mtu: 1500, ipv4CIDR: '198.18.0.1/30', ipv6CIDR: 'fd00:da7a::1/126', bypassLAN: true, bypassCIDRs: [], dnsMode: 'proxy', dohURL: 'https://resolver.test/dns-query', dohBootstrap: '192.0.2.1', healthTarget: 'example.com:443', theme: 'system', closeBehavior: 'hide' } },
   }
   vi.mocked(backend.snapshot).mockImplementation(async () => structuredClone(value))
 })
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals() })
 
 describe('连接管理界面', () => {
+  it('IPv6 主动关闭时显示未启用且不提示故障', async () => {
+    value.status.phase = 'connected'
+    value.status.stack = { ipv4: true, ipv6: false, ipv6Disabled: true, check: 'https', dnsFiltered: false }
+    wrapper = mount(App); await flushPromises()
+    expect(wrapper.get('.connection-footer').text()).toContain('IPv6 未启用')
+    expect(wrapper.text()).not.toContain('IPv6 HTTPS 检查未通过')
+  })
+  it('IPv6 默认关闭，开启并保存后保留设置', async () => {
+    vi.mocked(backend.saveSettings).mockImplementation(async settings => { value.config.settings = structuredClone(settings) })
+    wrapper = mount(App); await flushPromises()
+    await wrapper.get('[aria-label="网络设置"]').trigger('click')
+    const toggle = wrapper.get('input[type="checkbox"]')
+    expect((toggle.element as HTMLInputElement).checked).toBe(false)
+    expect(wrapper.get('input[placeholder="fd00:da7a::1/126"]').attributes('disabled')).toBeDefined()
+    await toggle.setValue(true)
+    expect(wrapper.get('input[placeholder="fd00:da7a::1/126"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('#network-form').trigger('submit'); await flushPromises()
+    expect(backend.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ proxyIPv6: true }))
+    expect((wrapper.get('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
   it('IPv6 未通过检查时显示降级提示并允许断开', async () => {
     value.status.phase = 'connected'
     value.status.stack = { ipv4: true, ipv6: false, check: 'https', ipv6Error: 'TLS 握手失败：超时', dnsFiltered: true }

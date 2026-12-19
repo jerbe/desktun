@@ -13,6 +13,7 @@ export interface Profile {
 }
 
 export interface Settings {
+  proxyIPv6: boolean
   interface: string
   mtu: number
   ipv4CIDR: string
@@ -41,7 +42,7 @@ export interface Status {
   rxRate: number
   txRate: number
   udp: boolean
-  stack?: { ipv4: boolean; ipv6: boolean; check: 'https' | 'tcp'; ipv4Error?: string; ipv6Error?: string; dnsFiltered: boolean }
+  stack?: { ipv6Disabled?: boolean; ipv4: boolean; ipv6: boolean; check: 'https' | 'tcp'; ipv4Error?: string; ipv6Error?: string; dnsFiltered: boolean }
 }
 export interface LogEntry { id: number; time: string; level: string; message: string }
 export interface Snapshot {

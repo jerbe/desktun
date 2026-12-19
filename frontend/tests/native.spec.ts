@@ -6,6 +6,18 @@ test('真实 Go 服务绑定支持配置保存、导出和删除', async ({ page
   await page.goto(process.env.DESKTUN_NATIVE_SERVER!)
   await expect(page.getByLabel('选择代理配置')).toBeVisible()
   await expect(page.getByRole('alert')).toContainText('权限助手尚未构建或安装')
+  await page.getByRole('button', { name: '网络设置', exact: true }).click()
+  const toggle = page.getByRole('checkbox', { name: '代理 IPv6', exact: true })
+  await expect(toggle).not.toBeChecked()
+  for (const enabled of [true, false]) {
+    await toggle.setChecked(enabled)
+    await page.getByRole('button', { name: '保存网络设置', exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('设置已保存')
+    await page.reload()
+    await page.getByRole('button', { name: '网络设置', exact: true }).click()
+    await expect(toggle).toBeChecked({ checked: enabled })
+  }
+  await page.getByRole('button', { name: '连接概览', exact: true }).click()
   const debug = await page.evaluate(async () => {
     const runtimePath = '/wails/runtime.js'
     const { System } = await import(runtimePath)

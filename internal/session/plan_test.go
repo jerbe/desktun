@@ -44,6 +44,7 @@ func TestEndpointProtectionAndDeduplication(testingContext *testing.T) {
 func TestIPv6EndpointRequiresPhysicalGateway(testingContext *testing.T) {
 	settings := model.Defaults().Settings
 	settings.BypassLAN = false
+	settings.ProxyIPv6 = true
 	_, err := BypassPlan(model.Network{Name: "eth0", Gateway4: "192.0.2.1"}, settings, model.Profile{}, []netip.Addr{netip.MustParseAddr("2001:db8::1")})
 	if err == nil {
 		testingContext.Fatal("IPv6 endpoint could loop into tunnel")
@@ -56,7 +57,9 @@ func TestLocalProxyRequiresUpstreamProtection(testingContext *testing.T) {
 	}
 }
 func TestDualStackSplitDefaultRoutes(testingContext *testing.T) {
-	plan := TunnelPlan("test", 123, model.Defaults().Settings)
+	settings := model.Defaults().Settings
+	settings.ProxyIPv6 = true
+	plan := TunnelPlan("test", 123, settings)
 	seen := map[string]bool{}
 	for _, mutation := range plan {
 		seen[mutation.Prefix] = true
@@ -65,5 +68,28 @@ func TestDualStackSplitDefaultRoutes(testingContext *testing.T) {
 		if !seen[prefix] {
 			testingContext.Fatal("missing global route", prefix)
 		}
+	}
+}
+
+func TestIPv4OnlyPlanLeavesIPv6Untouched(t *testing.T) {
+	settings := model.Defaults().Settings
+	if settings.ProxyIPv6 {
+		t.Fatal("IPv6 proxy must default to disabled")
+	}
+	plan := TunnelPlan("test", 123, settings)
+	if len(plan) != 3 {
+		t.Fatalf("expected one address and two IPv4 routes: %+v", plan)
+	}
+	for _, mutation := range plan {
+		prefix := netip.MustParsePrefix(mutation.Prefix)
+		if !prefix.Addr().Is4() {
+			t.Fatalf("unexpected IPv6 mutation: %+v", mutation)
+		}
+	}
+	settings.BypassLAN = false
+	settings.BypassCIDRs = []string{"2001:db8::/32", "192.0.2.0/24"}
+	routes, err := BypassPlan(model.Network{Name: "eth0", Gateway4: "192.0.2.1"}, settings, model.Profile{UpstreamBypass: []string{"2001:db8:1::1"}}, []netip.Addr{netip.MustParseAddr("2001:db8::1")})
+	if err != nil || len(routes) != 1 || routes[0].Prefix != "192.0.2.0/24" {
+		t.Fatalf("IPv6 must remain on system routes: %+v %v", routes, err)
 	}
 }

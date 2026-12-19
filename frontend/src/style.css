@@ -1676,6 +1676,7 @@ textarea {
 
 .visually-hidden {
   position: absolute;
+  margin: -1px;
   width: 1px;
   height: 1px;
   padding: 0;

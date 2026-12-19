@@ -178,3 +178,30 @@ func TestNativeReadOnlyHealthCheck(testingContext *testing.T) {
 	}
 	testingContext.Logf("%s IPv4=%t IPv6=%t IPv4Error=%q IPv6Error=%q DNSFallbackConfirmed=%t", target, status.IPv4, status.IPv6, status.IPv4Error, status.IPv6Error, check.confirmsDNSFallback(ctx, result))
 }
+
+func TestIPv4OnlyHealthDoesNotProbeIPv6(t *testing.T) {
+	calls := 0
+	failure := errors.New("IPv4 unavailable")
+	check := healthCheck{ipv6Disabled: true, dial: func(_ context.Context, family, _ string) (net.Conn, error) {
+		calls++
+		if family != "tcp4" {
+			t.Errorf("unexpected family %s", family)
+		}
+		return nil, failure
+	}}
+	result := check.verify(context.Background(), healthTarget{endpoint: "example.com:80"})
+	if calls != 1 {
+		t.Fatalf("unexpected probes: %d", calls)
+	}
+	if _, err := result.status(); err == nil {
+		t.Fatal("IPv4 failure must not be masked by disabled IPv6")
+	}
+	result.ipv4Err = nil
+	status, err := result.status()
+	if err != nil || !status.IPv4 || status.IPv6 || !status.IPv6Disabled || status.IPv6Error != "" {
+		t.Fatalf("invalid disabled state: %+v %v", status, err)
+	}
+	if result.stalledFamily() != "" || check.confirmsDNSFallback(context.Background(), result) {
+		t.Fatal("disabled IPv6 must not trigger DNS fallback")
+	}
+}

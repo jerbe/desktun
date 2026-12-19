@@ -8,7 +8,7 @@ let previewSnapshot: Snapshot = {
   coreError: '',
   helperError: '',
   config: { schemaVersion: 1, selectedId: '', profiles: [], settings: {
-    interface: '', mtu: 1500, ipv4CIDR: '198.18.0.1/30', ipv6CIDR: 'fd00:da7a::1/126', bypassLAN: true,
+    proxyIPv6: false, interface: '', mtu: 1500, ipv4CIDR: '198.18.0.1/30', ipv6CIDR: 'fd00:da7a::1/126', bypassLAN: true,
     bypassCIDRs: [], dnsMode: 'proxy', dohURL: 'https://cloudflare-dns.com/dns-query', dohBootstrap: '1.1.1.1',
     healthTarget: 'example.com:443', theme: 'system', closeBehavior: 'hide',
   } },

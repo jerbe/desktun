@@ -31,6 +31,7 @@ type Profile struct {
 }
 
 type Settings struct {
+	ProxyIPv6     bool     `json:"proxyIPv6"`
 	Interface     string   `json:"interface"`
 	MTU           int      `json:"mtu"`
 	IPv4CIDR      string   `json:"ipv4CIDR"`
@@ -92,12 +93,13 @@ type Status struct {
 }
 
 type StackStatus struct {
-	IPv4        bool   `json:"ipv4"`
-	IPv6        bool   `json:"ipv6"`
-	Check       string `json:"check"`
-	IPv4Error   string `json:"ipv4Error,omitempty"`
-	IPv6Error   string `json:"ipv6Error,omitempty"`
-	DNSFiltered bool   `json:"dnsFiltered"`
+	IPv6Disabled bool   `json:"ipv6Disabled"`
+	IPv4         bool   `json:"ipv4"`
+	IPv6         bool   `json:"ipv6"`
+	Check        string `json:"check"`
+	IPv4Error    string `json:"ipv4Error,omitempty"`
+	IPv6Error    string `json:"ipv6Error,omitempty"`
+	DNSFiltered  bool   `json:"dnsFiltered"`
 }
 
 type Snapshot struct {

@@ -48,15 +48,17 @@ func (failure *healthError) Error() string { return failure.stage + "失败：" 
 func (failure *healthError) Unwrap() error { return failure.err }
 
 type healthResult struct {
-	https   bool
-	ipv4Err error
-	ipv6Err error
+	ipv6Disabled bool
+	https        bool
+	ipv4Err      error
+	ipv6Err      error
 }
 
 type healthCheck struct {
-	dial      func(context.Context, string, string) (net.Conn, error)
-	tlsConfig *tls.Config
-	sources   []net.Addr
+	ipv6Disabled bool
+	dial         func(context.Context, string, string) (net.Conn, error)
+	tlsConfig    *tls.Config
+	sources      []net.Addr
 }
 
 const (
@@ -95,6 +97,9 @@ func (target healthTarget) usesHTTPS() bool {
 func (check healthCheck) verify(ctx context.Context, target healthTarget) healthResult {
 	bounded, cancel := context.WithTimeout(ctx, healthTimeout)
 	defer cancel()
+	if check.ipv6Disabled {
+		return healthResult{https: target.usesHTTPS(), ipv4Err: check.probe(bounded, "tcp4", target), ipv6Disabled: true}
+	}
 	results := make(chan error, 1)
 	go func() { results <- check.probe(bounded, "tcp6", target) }()
 	ipv4Err := check.probe(bounded, "tcp4", target)
@@ -102,10 +107,13 @@ func (check healthCheck) verify(ctx context.Context, target healthTarget) health
 }
 
 func (result healthResult) status() (model.StackStatus, error) {
+	if result.ipv6Disabled && result.ipv4Err != nil {
+		return model.StackStatus{}, fmt.Errorf("隧道 IPv4 连通性检查失败，正在恢复网络：%w", result.ipv4Err)
+	}
 	if result.ipv4Err != nil && result.ipv6Err != nil {
 		return model.StackStatus{}, fmt.Errorf("隧道连通性检查失败，正在恢复网络（IPv4：%v；IPv6：%v）", result.ipv4Err, result.ipv6Err)
 	}
-	stack := model.StackStatus{IPv4: result.ipv4Err == nil, IPv6: result.ipv6Err == nil, Check: "tcp"}
+	stack := model.StackStatus{IPv4: result.ipv4Err == nil, IPv6: !result.ipv6Disabled && result.ipv6Err == nil, IPv6Disabled: result.ipv6Disabled, Check: "tcp"}
 	if result.https {
 		stack.Check = "https"
 	}
@@ -131,7 +139,7 @@ func stalledTLS(err error) bool {
 }
 
 func (result healthResult) stalledFamily() string {
-	if result.https {
+	if result.https && !result.ipv6Disabled {
 		if result.ipv4Err == nil && stalledTLS(result.ipv6Err) {
 			return "IPv6"
 		}

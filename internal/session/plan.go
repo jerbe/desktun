@@ -38,6 +38,9 @@ func BypassPlan(outbound model.Network, settings model.Settings, profile model.P
 	result := []network.Mutation{}
 	seen := map[string]bool{}
 	for _, prefix := range prefixes {
+		if prefix.Addr().Is6() && !settings.ProxyIPv6 {
+			continue
+		}
 		if seen[prefix.String()] {
 			continue
 		}
@@ -71,8 +74,13 @@ func BypassPlan(outbound model.Network, settings model.Settings, profile model.P
 }
 
 func TunnelPlan(name string, index int, settings model.Settings) []network.Mutation {
-	result := []network.Mutation{{Kind: "address", Interface: name, Index: index, Prefix: settings.IPv4CIDR, After: "present"}, {Kind: "address", Interface: name, Index: index, Prefix: settings.IPv6CIDR, After: "present"}}
-	for _, prefix := range []string{"0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"} {
+	result := []network.Mutation{{Kind: "address", Interface: name, Index: index, Prefix: settings.IPv4CIDR, After: "present"}}
+	prefixes := []string{"0.0.0.0/1", "128.0.0.0/1"}
+	if settings.ProxyIPv6 {
+		result = append(result, network.Mutation{Kind: "address", Interface: name, Index: index, Prefix: settings.IPv6CIDR, After: "present"})
+		prefixes = append(prefixes, "::/1", "8000::/1")
+	}
+	for _, prefix := range prefixes {
 		gateway := ""
 		if runtime.GOOS == "windows" {
 			gateway = "0.0.0.0"
@@ -115,7 +123,10 @@ func ResolveProxy(ctx context.Context, profile model.Profile) (model.Profile, []
 }
 
 func CheckAddresses(settings model.Settings) error {
-	requested := []netip.Prefix{netip.MustParsePrefix(settings.IPv4CIDR).Masked(), netip.MustParsePrefix(settings.IPv6CIDR).Masked()}
+	requested := []netip.Prefix{netip.MustParsePrefix(settings.IPv4CIDR).Masked()}
+	if settings.ProxyIPv6 {
+		requested = append(requested, netip.MustParsePrefix(settings.IPv6CIDR).Masked())
+	}
 	for _, adapter := range model.Interfaces() {
 		for _, address := range adapter.Addresses {
 			prefix, err := netip.ParsePrefix(address)
